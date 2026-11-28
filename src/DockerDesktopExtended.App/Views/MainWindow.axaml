@@ -1,0 +1,1088 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:DockerDesktopExtended.App.ViewModels"
+        xmlns:engine="using:DockerDesktopExtended.Core.Engine"
+        xmlns:views="using:DockerDesktopExtended.App.Views"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
+        x:Class="DockerDesktopExtended.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Docker Desktop Extended"
+        Width="1440" Height="880" MinWidth="960" MinHeight="520"
+        WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True">
+
+  <Window.Styles>
+    <!-- Row action icons only appear when they can be used (no greyed-out icons) -->
+    <Style Selector="DataGridCell Button.icon:disabled">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="DataGrid">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="CanUserResizeColumns" Value="True" />
+      <Setter Property="CanUserReorderColumns" Value="True" />
+      <Setter Property="GridLinesVisibility" Value="Horizontal" />
+      <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource RowDividerBrush}" />
+      <Setter Property="HeadersVisibility" Value="Column" />
+      <Setter Property="SelectionMode" Value="Single" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="10,0" />
+    </Style>
+    <Style Selector="DataGridCell">
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Ellipse.mode">
+      <Setter Property="Width" Value="6" />
+      <Setter Property="Height" Value="6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Fill" Value="{StaticResource StoppedBrush}" />
+    </Style>
+    <Style Selector="Ellipse.mode.live">
+      <Setter Property="Fill" Value="{StaticResource OnlineBrush}" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="{StaticResource OfflineBrush}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style Selector="ListBox#LogList ListBoxItem">
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.log">
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+    <Style Selector="TextBlock.log.stderr">
+      <Setter Property="Foreground" Value="{StaticResource OfflineBrush}" />
+    </Style>
+
+    <Style Selector="Button.scope">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style Selector="Button.scope.selected">
+      <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}" />
+    </Style>
+
+    <Style Selector="StackPanel.toolbar">
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="8" />
+      <Setter Property="Margin" Value="4,10,4,8" />
+    </Style>
+    <Style Selector="StackPanel.toolbar > :is(Control)">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- Sidebar navigation -->
+    <Style Selector="ListBox.nav">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem">
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem PathIcon">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected PathIcon">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+
+    <!-- Sidebar button styled like a nav item (Settings) -->
+    <Style Selector="Button.nav">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.nav PathIcon">
+      <Setter Property="Width" Value="16" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Opacity" Value="0.75" />
+    </Style>
+
+    <!-- Build status colours -->
+    <Style Selector="TextBlock.ok"><Setter Property="Foreground" Value="{StaticResource OnlineBrush}" /></Style>
+    <Style Selector="TextBlock.failed"><Setter Property="Foreground" Value="{StaticResource OfflineBrush}" /></Style>
+    <Style Selector="TextBlock.running"><Setter Property="Foreground" Value="{StaticResource CheckingBrush}" /></Style>
+
+    <!-- Merged logs page -->
+    <Style Selector="ListBox#MergedLogList ListBoxItem">
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="ListBox#MergedLogList TextBlock.log">
+      <Setter Property="Foreground" Value="{StaticResource TerminalForegroundBrush}" />
+    </Style>
+    <Style Selector="ListBox#MergedLogList TextBlock.log.stderr">
+      <Setter Property="Foreground" Value="#F87171" />
+    </Style>
+  </Window.Styles>
+
+  <!-- Own title bar instead of the native one; OffScreenMargin keeps content on screen when maximized -->
+  <DockPanel Margin="{Binding $parent[Window].OffScreenMargin}">
+  <views:TitleBar DockPanel.Dock="Top" />
+
+  <Grid x:Name="RootGrid" ColumnDefinitions="220,Auto,*">
+
+    <!-- ============ Sidebar: navigation ============ -->
+    <Border Grid.Column="0" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+      <DockPanel Margin="10,14,10,10">
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
+          <TextBlock Classes="small" TextWrapping="Wrap" Margin="4,0" Text="{Binding ManageStatus}"
+                     IsVisible="{Binding HasManageStatus}" Classes.error="{Binding ManageStatusIsError}" />
+          <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="4,0" Text="{Binding Summary}" />
+          <Button Classes="accent" Content="Refresh" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                  Command="{Binding RefreshAllCommand}" IsEnabled="{Binding !IsRefreshing}"
+                  ToolTip.Tip="Reload everything now. Lists also update live from Docker events, with a full reload every minute." />
+          <TextBlock Classes="muted" FontSize="10" TextWrapping="Wrap" Margin="4,0"
+                     Text="{Binding ConfigDirectory, StringFormat='Contexts from {0}'}" />
+        </StackPanel>
+
+        <!-- Context picker: which engine(s) every page shows -->
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
+          <TextBlock Classes="muted" FontSize="10" FontWeight="SemiBold" Margin="4,0" Text="CONTEXT" />
+          <Grid>
+            <ComboBox x:Name="ContextPicker" Classes="sidebar" HorizontalAlignment="Stretch" ItemsSource="{Binding ScopeChoices}"
+                      SelectedItem="{Binding SelectedScope}" ToolTip.Tip="Docker context: which engine(s) to show">
+              <ComboBox.DataTemplates>
+                <DataTemplate x:DataType="vm:AllContextsChoice">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                    <PathIcon Data="{StaticResource IconLayers}" Width="12" Height="12" Opacity="0.8" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Detail}" Opacity="0.6" FontSize="11" TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </DataTemplate>
+                <DataTemplate x:DataType="vm:ContextViewModel">
+                  <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ToolTip.Tip="{Binding Endpoint}">
+                    <Ellipse Classes="dot" Margin="0,0,8,0" Classes.online="{Binding IsOnline}"
+                             Classes.offline="{Binding IsOffline}" Classes.checking="{Binding IsChecking}" />
+                    <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <Border Grid.Column="1" Classes="badge" Margin="6,0,0,0" IsVisible="{Binding IsCurrent}" ToolTip.Tip="The docker CLI's current context">
+                        <TextBlock Text="CLI" />
+                      </Border>
+                    </Grid>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center"
+                                ToolTip.Tip="{Binding LastEventText, StringFormat='Last event: {0}', TargetNullValue='Live: lists update as Docker reports changes'}">
+                      <Ellipse Classes="mode" Classes.live="{Binding IsLive}" />
+                      <TextBlock FontSize="10" Opacity="0.7" Text="{Binding TransportLabel}" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding SidebarDetail}" Opacity="0.6" FontSize="11"
+                               TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </DataTemplate>
+              </ComboBox.DataTemplates>
+            </ComboBox>
+
+          </Grid>
+        </StackPanel>
+
+        <ListBox x:Name="NavList" Classes="nav" DockPanel.Dock="Top" SelectedIndex="{Binding SelectedTabIndex}">
+          <ListBoxItem>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource NavContainers}" />
+              <TextBlock Text="{Binding ContainersHeader}" />
+            </StackPanel>
+          </ListBoxItem>
+          <ListBoxItem>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource IconLayers}" />
+              <TextBlock Text="{Binding ImagesHeader}" />
+            </StackPanel>
+          </ListBoxItem>
+          <ListBoxItem>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource NavVolumes}" />
+              <TextBlock Text="{Binding VolumesHeader}" />
+            </StackPanel>
+          </ListBoxItem>
+          <ListBoxItem>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource NavNetworks}" />
+              <TextBlock Text="{Binding NetworksHeader}" />
+            </StackPanel>
+          </ListBoxItem>
+          <ListBoxItem>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource NavBuilds}" />
+              <TextBlock Text="{Binding BuildsHeader}" />
+            </StackPanel>
+          </ListBoxItem>
+          <ListBoxItem>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource NavLogs}" />
+              <TextBlock Text="Logs" />
+            </StackPanel>
+          </ListBoxItem>
+        </ListBox>
+
+        <!-- Divider, then Settings: opens a modal rather than a page -->
+        <Border DockPanel.Dock="Top" Height="1" Margin="8,8"
+                Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+        <Button x:Name="SettingsButton" DockPanel.Dock="Top" Classes="nav" Click="OnOpenSettings"
+                ToolTip.Tip="Settings: manage contexts">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <PathIcon Data="{StaticResource IconCog}" />
+            <TextBlock Text="Settings" />
+          </StackPanel>
+        </Button>
+        <Panel />
+      </DockPanel>
+    </Border>
+
+    <GridSplitter Grid.Column="1" Width="1" ResizeDirection="Columns"
+                  Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+
+    <!-- ============ Main: pages + bottom pane ============ -->
+    <Grid Grid.Column="2" x:Name="MainArea" RowDefinitions="Auto,*,Auto,0">
+
+      <!-- Page header + shared filter -->
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="20,16,20,0">
+        <StackPanel Spacing="2">
+          <TextBlock Text="{Binding PageTitle}" FontSize="22" FontWeight="SemiBold" />
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Classes="small" FontWeight="SemiBold" Text="{Binding ScopeTitle}" />
+            <TextBlock Classes="muted small" Text="·" />
+            <TextBlock Classes="muted small" Text="{Binding ScopeSubtitle}" />
+          </StackPanel>
+        </StackPanel>
+        <TextBox Grid.Column="1" Width="300" VerticalAlignment="Center" IsVisible="{Binding ShowFilter}"
+                 PlaceholderText="Filter: name, image, project, context"
+                 Text="{Binding FilterText}" />
+      </Grid>
+
+      <Panel Grid.Row="1" Margin="16,4,16,8">
+        <Panel>
+
+          <!-- ======== Containers ======== -->
+          <DockPanel IsVisible="{Binding IsContainersTab}">
+              <!-- Toggle | hint (truncates) | bulk bar (when something is checked) -->
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="4,10,4,8">
+              <CheckBox Theme="{StaticResource SwitchTheme}" Content="Show stopped" IsChecked="{Binding ShowStopped}" />
+              <TextBlock Grid.Column="1" Classes="muted small" Margin="12,0,12,0" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" IsVisible="{Binding !HasChecked}"
+                         Text="Click a header to sort; tick boxes for bulk actions. Lists update live; CPU and memory every 10 s."
+                         ToolTip.Tip="Compose projects group their containers (▸ collapses). Sorting keeps containers under their project. Lists update live from Docker events; CPU and memory refresh every 10 s." />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding HasChecked}">
+                <TextBlock Classes="small" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding SelectionText}" />
+                <ProgressBar IsIndeterminate="True" Width="40" MinWidth="40" VerticalAlignment="Center" IsVisible="{Binding IsBulkBusy}" />
+                <Button Classes="success" Content="Start" Command="{Binding BulkStartCommand}" />
+                <Button Classes="warning" Content="Stop" Command="{Binding BulkStopCommand}" />
+                <Button Content="Restart" Command="{Binding BulkRestartCommand}" />
+                <Button Classes="danger" Content="Remove…" Command="{Binding BulkRemoveCommand}" />
+                <Button Classes="subtle" Content="Clear" Command="{Binding ClearSelectionCommand}" />
+              </StackPanel>
+              </Grid>
+              <TextBlock DockPanel.Dock="Top" Classes="muted small" Margin="4,0,0,6" Text="{Binding BulkStatus}" IsVisible="{Binding HasBulkStatus}" />
+
+              <DataGrid x:Name="ContainerGrid" ColumnReordered="OnColumnReordered" ItemsSource="{Binding ContainerRows}"
+                        SelectedItem="{Binding SelectedRow}" CanUserSortColumns="True" FrozenColumnCount="1" Sorting="OnContainerSorting">
+                <DataGrid.Columns>
+                  <!-- Checkbox column: header selects every shown container; a project row selects its containers -->
+                  <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserReorder="False" CanUserSort="False">
+                    <DataGridTemplateColumn.Header>
+                      <CheckBox Loaded="OnHeaderCheckBoxLoaded" ToolTip.Tip="Select all shown containers" MinWidth="0"
+                                IsChecked="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).AllChecked}" />
+                    </DataGridTemplateColumn.Header>
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:ContainerRow">
+                        <ContentControl Content="{Binding}" HorizontalAlignment="Center">
+                          <ContentControl.DataTemplates>
+                            <DataTemplate x:DataType="vm:ComposeGroupViewModel">
+                              <CheckBox IsChecked="{Binding IsChecked}" ToolTip.Tip="Select every container in this project" />
+                            </DataTemplate>
+                            <DataTemplate x:DataType="vm:ContainerViewModel">
+                              <CheckBox IsChecked="{Binding IsChecked}" />
+                            </DataTemplate>
+                          </ContentControl.DataTemplates>
+                        </ContentControl>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+
+                  <DataGridTemplateColumn Header="Name" Width="2*" MinWidth="180" SortMemberPath="Name">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:ContainerRow">
+                        <ContentControl Content="{Binding}" Margin="8,4" VerticalAlignment="Center">
+                          <ContentControl.DataTemplates>
+                            <!-- Compose project row -->
+                            <DataTemplate x:DataType="vm:ComposeGroupViewModel">
+                              <StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                  <Button Classes="icon" Padding="2" Command="{Binding ToggleExpandedCommand}"
+                                          ToolTip.Tip="Expand / collapse">
+                                    <PathIcon Data="{StaticResource IconChevron}" Width="12" Height="12">
+                                      <PathIcon.RenderTransform>
+                                        <RotateTransform Angle="{Binding ExpanderAngle}" />
+                                      </PathIcon.RenderTransform>
+                                    </PathIcon>
+                                  </Button>
+                                  <PathIcon Data="{StaticResource IconLayers}" Width="14" Height="14" Opacity="0.7" />
+                                  <TextBlock Text="{Binding Name}" FontWeight="Bold" VerticalAlignment="Center"
+                                             TextTrimming="CharacterEllipsis" />
+                                  <ProgressBar IsIndeterminate="True" Width="40" MinWidth="40" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" />
+                                </StackPanel>
+                                <TextBlock Classes="error" IsVisible="{Binding HasError}" Text="{Binding Error}" />
+                              </StackPanel>
+                            </DataTemplate>
+                            <!-- Container row -->
+                            <DataTemplate x:DataType="vm:ContainerViewModel">
+                              <StackPanel Margin="{Binding NameIndent}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <Ellipse Classes="dot" Classes.online="{Binding IsRunning}" ToolTip.Tip="{Binding State}" />
+                                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                             ToolTip.Tip="{Binding ShortId}" />
+                                  <ProgressBar IsIndeterminate="True" Width="40" MinWidth="40" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" />
+                                </StackPanel>
+                                <TextBlock Classes="error" IsVisible="{Binding HasError}" Text="{Binding Error}" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ContentControl.DataTemplates>
+                        </ContentControl>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+
+                  <DataGridTextColumn Header="Context" Width="120" SortMemberPath="ContextName"
+                                      x:DataType="vm:ContainerRow" Binding="{Binding ContextName}" />
+                  <DataGridTemplateColumn Header="Image" Width="2*" MinWidth="120" SortMemberPath="Image">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:ContainerRow">
+                        <ContentControl Content="{Binding}" Margin="8,0" VerticalAlignment="Center">
+                          <ContentControl.DataTemplates>
+                            <DataTemplate x:DataType="vm:ComposeGroupViewModel">
+                              <TextBlock Text="{Binding Image}" Classes="muted" VerticalAlignment="Center" />
+                            </DataTemplate>
+                            <DataTemplate x:DataType="vm:ContainerViewModel">
+                              <Button Classes="link" ToolTip.Tip="Show this image's layers"
+                                      Command="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).OpenImageCommand}"
+                                      CommandParameter="{Binding}">
+                                <TextBlock Text="{Binding Image}" TextTrimming="CharacterEllipsis" />
+                              </Button>
+                            </DataTemplate>
+                          </ContentControl.DataTemplates>
+                        </ContentControl>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Status" Width="150" SortMemberPath="StatusText"
+                                      x:DataType="vm:ContainerRow" Binding="{Binding StatusText}" />
+                  <DataGridTextColumn Header="CPU %" Width="80" SortMemberPath="CpuPercent"
+                                      x:DataType="vm:ContainerRow" Binding="{Binding CpuText}" />
+                  <DataGridTextColumn Header="Memory usage / limit" Width="180" SortMemberPath="MemoryUsage"
+                                      x:DataType="vm:ContainerRow" Binding="{Binding MemoryText}" />
+                  <DataGridTextColumn Header="Memory %" Width="105" SortMemberPath="MemoryPercent"
+                                      x:DataType="vm:ContainerRow" Binding="{Binding MemoryPercentText}" />
+                  <DataGridTextColumn Header="Ports" Width="150" SortMemberPath="PortsText"
+                                      x:DataType="vm:ContainerRow" Binding="{Binding PortsText}" />
+
+                  <DataGridTemplateColumn Header="Actions" Width="124" CanUserResize="False" CanUserReorder="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:ContainerRow">
+                        <ContentControl Content="{Binding}" HorizontalAlignment="Right" Margin="0,0,6,0">
+                          <ContentControl.DataTemplates>
+                            <DataTemplate x:DataType="vm:ComposeGroupViewModel">
+                              <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button Classes="icon" Command="{Binding ToggleAllCommand}" ToolTip.Tip="{Binding ToggleAllTip}">
+                                  <Panel>
+                                    <PathIcon Classes="start" Data="{StaticResource IconPlay}" IsVisible="{Binding !IsRunning}" />
+                                    <PathIcon Classes="stop" Data="{StaticResource IconStop}" IsVisible="{Binding IsRunning}" />
+                                  </Panel>
+                                </Button>
+                                <Button Classes="icon" Command="{Binding RestartAllCommand}" ToolTip.Tip="Restart all running containers in this project">
+                                  <PathIcon Data="{StaticResource IconRestart}" />
+                                </Button>
+                              </StackPanel>
+                            </DataTemplate>
+                            <DataTemplate x:DataType="vm:ContainerViewModel">
+                              <Panel>
+                                <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding ShowActions}">
+                                  <Button Classes="icon" Command="{Binding ToggleRunCommand}" ToolTip.Tip="{Binding ToggleRunTip}">
+                                    <Panel>
+                                      <PathIcon Classes="start" Data="{StaticResource IconPlay}" IsVisible="{Binding IsStopped}" />
+                                      <PathIcon Classes="stop" Data="{StaticResource IconStop}" IsVisible="{Binding IsRunning}" />
+                                    </Panel>
+                                  </Button>
+                                  <Button Classes="icon" Command="{Binding RestartCommand}" ToolTip.Tip="Restart">
+                                    <PathIcon Data="{StaticResource IconRestart}" />
+                                  </Button>
+                                  <Button Classes="icon" IsEnabled="{Binding IsRunning}" ToolTip.Tip="Open a shell (docker exec -it)"
+                                          Command="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).OpenShellForCommand}"
+                                          CommandParameter="{Binding}">
+                                    <PathIcon Data="{StaticResource IconConsole}" />
+                                  </Button>
+                                  <Button Classes="icon destructive" Command="{Binding AskRemoveCommand}" ToolTip.Tip="Remove">
+                                    <PathIcon Data="{StaticResource IconDelete}" />
+                                  </Button>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsConfirmingRemove}">
+                                  <TextBlock Classes="small" VerticalAlignment="Center" Text="{Binding RemoveConfirmText}" />
+                                  <Button Classes="danger small" Content="Yes" Command="{Binding RemoveCommand}"
+                                          />
+                                  <Button Classes="small" Content="No" Command="{Binding CancelRemoveCommand}" />
+                                </StackPanel>
+                              </Panel>
+                            </DataTemplate>
+                          </ContentControl.DataTemplates>
+                        </ContentControl>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+          </DockPanel>
+
+          <!-- ======== Images ======== -->
+          <DockPanel IsVisible="{Binding IsImagesTab}">
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="toolbar">
+                  <TextBox Width="280" PlaceholderText="Image to pull, e.g. nginx:alpine"
+                           Text="{Binding PullReference}" IsEnabled="{Binding CanActOnSingleContext}" />
+                  <Button Classes="accent" Content="Pull" Command="{Binding PullCommand}" />
+                  <TextBlock Classes="muted small" Text="{Binding PullStatus}" TextTrimming="CharacterEllipsis" MaxWidth="460" />
+                  <TextBlock Classes="muted small" Text="{Binding SingleContextHint}" />
+                </StackPanel>
+                <Panel Grid.Column="1" VerticalAlignment="Center">
+                  <Button Content="{Binding PruneLabel}" Command="{Binding AskPruneCommand}" IsVisible="{Binding ShowPruneButton}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingPrune}">
+                    <TextBlock Classes="small" VerticalAlignment="Center" Text="{Binding PruneConfirmText}" />
+                    <Button Classes="danger" Content="Prune" Command="{Binding PruneCommand}" />
+                    <Button Content="Cancel" Command="{Binding CancelPruneCommand}" />
+                  </StackPanel>
+                </Panel>
+              </Grid>
+              <TextBlock DockPanel.Dock="Top" Classes="muted small" Margin="4,0,0,6" Text="{Binding PruneStatus}"
+                         IsVisible="{Binding PruneStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+              <!-- Shown while rows are ticked, or after a bulk remove reports back -->
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="4,0,0,8" DataContext="{Binding ImageSelection}"
+                          x:DataType="vm:RowSelection">
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasChecked}">
+                  <TextBlock Classes="small" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding SelectionText}" />
+                  <Button Classes="danger" Content="Remove…" Command="{Binding RemoveCommand}" />
+                  <Button Classes="subtle" Content="Clear" Command="{Binding ClearCommand}" />
+                </StackPanel>
+                <ProgressBar IsIndeterminate="True" Width="40" MinWidth="40" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" />
+                <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding Status}" IsVisible="{Binding HasStatus}" />
+              </StackPanel>
+
+              <DataGrid x:Name="ImageGrid" ColumnReordered="OnColumnReordered" ItemsSource="{Binding VisibleImages}" CanUserSortColumns="True">
+                <DataGrid.Columns>
+                  <!-- Checkbox column: the header selects every shown row -->
+                  <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserReorder="False" CanUserSort="False">
+                    <DataGridTemplateColumn.Header>
+                      <CheckBox Loaded="OnHeaderCheckBoxLoaded" ToolTip.Tip="Select all shown images" MinWidth="0"
+                                IsChecked="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).ImageSelection.AllChecked}" />
+                    </DataGridTemplateColumn.Header>
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:ImageViewModel">
+                        <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" MinWidth="0" HorizontalAlignment="Center" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="Repository:tag" Width="2*" MinWidth="200" SortMemberPath="Name">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:ImageViewModel">
+                        <StackPanel Margin="8,4" VerticalAlignment="Center" ToolTip.Tip="{Binding TagsTooltip}">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse Classes="dot" Classes.online="{Binding IsInUse}"
+                                     ToolTip.Tip="Green: used by at least one container" />
+                            <Button Classes="link" ToolTip.Tip="Show this image's layers"
+                                    Command="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).OpenImageCommand}"
+                                    CommandParameter="{Binding}">
+                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                          </StackPanel>
+                          <TextBlock Classes="error" IsVisible="{Binding HasError}" Text="{Binding Error}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Context" Width="120" SortMemberPath="ContextName"
+                                      x:DataType="vm:ImageViewModel" Binding="{Binding ContextName}" />
+                  <DataGridTextColumn Header="Image ID" Width="130"
+                                      x:DataType="vm:ImageViewModel" Binding="{Binding ShortId}" FontFamily="{StaticResource MonoFont}" />
+                  <DataGridTextColumn Header="Size" Width="100" SortMemberPath="Size"
+                                      x:DataType="vm:ImageViewModel" Binding="{Binding SizeText}" />
+                  <DataGridTextColumn Header="Created" Width="130" SortMemberPath="Created"
+                                      x:DataType="vm:ImageViewModel" Binding="{Binding CreatedText}" />
+                  <DataGridTextColumn Header="Used by" Width="1.5*"
+                                      x:DataType="vm:ImageViewModel" Binding="{Binding UsedByText}" />
+                  <DataGridTemplateColumn Header="Actions" Width="80" CanUserResize="False" CanUserReorder="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:ImageViewModel">
+                        <Panel HorizontalAlignment="Right" Margin="0,0,6,0">
+                          <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding ShowActions}">
+                            <ProgressBar IsIndeterminate="True" Width="30" MinWidth="30" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" />
+                            <Button Classes="icon destructive" Command="{Binding AskRemoveCommand}" ToolTip.Tip="Remove image">
+                              <PathIcon Data="{StaticResource IconDelete}" />
+                            </Button>
+                          </StackPanel>
+                          <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsConfirmingRemove}">
+                            <TextBlock Classes="small" VerticalAlignment="Center" Text="Remove?" />
+                            <Button Classes="danger small" Content="Yes" Command="{Binding RemoveCommand}"
+                                    />
+                            <Button Classes="small" Content="No" Command="{Binding CancelRemoveCommand}" />
+                          </StackPanel>
+                        </Panel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+          </DockPanel>
+
+          <!-- ======== Volumes ======== -->
+          <DockPanel IsVisible="{Binding IsVolumesTab}">
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="toolbar">
+                  <Button Content="Calculate sizes" Command="{Binding CalculateSizesCommand}"
+                          ToolTip.Tip="Asks each engine to measure its volumes. Can be slow on hosts with large volumes." />
+                  <ProgressBar IsIndeterminate="True" Width="60" MinWidth="60" IsVisible="{Binding IsCalculatingSizes}" />
+                  <TextBlock Classes="muted small" Text="{Binding SingleContextHint}" />
+                </StackPanel>
+                <Panel Grid.Column="1" VerticalAlignment="Center">
+                  <Button Content="{Binding PruneLabel}" Command="{Binding AskPruneCommand}" IsVisible="{Binding ShowPruneButton}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingPrune}">
+                    <TextBlock Classes="small" VerticalAlignment="Center" Text="{Binding PruneConfirmText}" />
+                    <Button Classes="danger" Content="Prune" Command="{Binding PruneCommand}" />
+                    <Button Content="Cancel" Command="{Binding CancelPruneCommand}" />
+                  </StackPanel>
+                </Panel>
+              </Grid>
+              <TextBlock DockPanel.Dock="Top" Classes="muted small" Margin="4,0,0,6" Text="{Binding PruneStatus}"
+                         IsVisible="{Binding PruneStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+              <!-- Shown while rows are ticked, or after a bulk remove reports back -->
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="4,0,0,8" DataContext="{Binding VolumeSelection}"
+                          x:DataType="vm:RowSelection">
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasChecked}">
+                  <TextBlock Classes="small" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding SelectionText}" />
+                  <Button Classes="danger" Content="Remove…" Command="{Binding RemoveCommand}" />
+                  <Button Classes="subtle" Content="Clear" Command="{Binding ClearCommand}" />
+                </StackPanel>
+                <ProgressBar IsIndeterminate="True" Width="40" MinWidth="40" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" />
+                <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding Status}" IsVisible="{Binding HasStatus}" />
+              </StackPanel>
+
+              <DataGrid x:Name="VolumeGrid" ColumnReordered="OnColumnReordered" ItemsSource="{Binding VisibleVolumes}" CanUserSortColumns="True">
+                <DataGrid.Columns>
+                  <!-- Checkbox column: the header selects every shown row -->
+                  <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserReorder="False" CanUserSort="False">
+                    <DataGridTemplateColumn.Header>
+                      <CheckBox Loaded="OnHeaderCheckBoxLoaded" ToolTip.Tip="Select all shown volumes" MinWidth="0"
+                                IsChecked="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).VolumeSelection.AllChecked}" />
+                    </DataGridTemplateColumn.Header>
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:VolumeViewModel">
+                        <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" MinWidth="0" HorizontalAlignment="Center" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="Name" Width="2*" MinWidth="200" SortMemberPath="Name">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:VolumeViewModel">
+                        <StackPanel Margin="8,4" VerticalAlignment="Center" ToolTip.Tip="{Binding Name}">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse Classes="dot" Classes.online="{Binding IsInUse}"
+                                     ToolTip.Tip="Green: mounted by at least one container" />
+                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <TextBlock Classes="error" IsVisible="{Binding HasError}" Text="{Binding Error}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Context" Width="120" SortMemberPath="ContextName"
+                                      x:DataType="vm:VolumeViewModel" Binding="{Binding ContextName}" />
+                  <DataGridTextColumn Header="Compose project" Width="130"
+                                      x:DataType="vm:VolumeViewModel" Binding="{Binding ComposeProject}" />
+                  <DataGridTextColumn Header="Driver" Width="80"
+                                      x:DataType="vm:VolumeViewModel" Binding="{Binding Driver}" />
+                  <DataGridTextColumn Header="Used by" Width="1.5*"
+                                      x:DataType="vm:VolumeViewModel" Binding="{Binding UsedByText}" />
+                  <DataGridTextColumn Header="Size" Width="100" SortMemberPath="SizeSort"
+                                      x:DataType="vm:VolumeViewModel" Binding="{Binding SizeText}" />
+                  <DataGridTextColumn Header="Created" Width="130" SortMemberPath="Created"
+                                      x:DataType="vm:VolumeViewModel" Binding="{Binding CreatedText}" />
+                  <DataGridTemplateColumn Header="Actions" Width="80" CanUserResize="False" CanUserReorder="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:VolumeViewModel">
+                        <Panel HorizontalAlignment="Right" Margin="0,0,6,0">
+                          <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding ShowActions}">
+                            <ProgressBar IsIndeterminate="True" Width="30" MinWidth="30" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" />
+                            <Button Classes="icon destructive" Command="{Binding AskRemoveCommand}" ToolTip.Tip="Remove volume">
+                              <PathIcon Data="{StaticResource IconDelete}" />
+                            </Button>
+                          </StackPanel>
+                          <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsConfirmingRemove}">
+                            <TextBlock Classes="small" VerticalAlignment="Center" Text="Delete data?" />
+                            <Button Classes="danger small" Content="Yes" Command="{Binding RemoveCommand}"
+                                    />
+                            <Button Classes="small" Content="No" Command="{Binding CancelRemoveCommand}" />
+                          </StackPanel>
+                        </Panel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+          </DockPanel>
+
+          <!-- ======== Networks ======== -->
+          <DockPanel IsVisible="{Binding IsNetworksTab}">
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="toolbar">
+                  <Button Content="+ Create network" Command="{Binding ToggleCreateNetworkCommand}"
+                          IsEnabled="{Binding CanActOnSingleContext}" />
+                  <TextBlock Classes="muted small" Text="{Binding SingleContextHint}" />
+                </StackPanel>
+                <Panel Grid.Column="1" VerticalAlignment="Center">
+                  <Button Content="{Binding PruneLabel}" Command="{Binding AskPruneCommand}" IsVisible="{Binding ShowPruneButton}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingPrune}">
+                    <TextBlock Classes="small" VerticalAlignment="Center" Text="{Binding PruneConfirmText}" />
+                    <Button Classes="danger" Content="Prune" Command="{Binding PruneCommand}" />
+                    <Button Content="Cancel" Command="{Binding CancelPruneCommand}" />
+                  </StackPanel>
+                </Panel>
+              </Grid>
+
+              <!-- Inline create form -->
+              <Border DockPanel.Dock="Top" IsVisible="{Binding IsCreateNetworkOpen}" Margin="4,0,4,10" Padding="12,10"
+                      CornerRadius="6" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+                <StackPanel Spacing="8">
+                  <TextBlock FontWeight="SemiBold" Text="{Binding ScopeTitle, StringFormat='New network on {0}'}" />
+                  <Grid ColumnDefinitions="200,10,130,10,180,10,150,10,Auto">
+                    <TextBox Grid.Column="0" PlaceholderText="Name" Text="{Binding NewNetworkName}" />
+                    <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding NetworkDrivers}"
+                              SelectedItem="{Binding NewNetworkDriver}" ToolTip.Tip="bridge for a single host; overlay needs swarm mode" />
+                    <TextBox Grid.Column="4" PlaceholderText="Subnet (optional) 172.30.0.0/16" Text="{Binding NewNetworkSubnet}" />
+                    <TextBox Grid.Column="6" PlaceholderText="Gateway (optional)" Text="{Binding NewNetworkGateway}" />
+                    <CheckBox Grid.Column="8" Content="Internal (no outside access)" IsChecked="{Binding NewNetworkInternal}" />
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="accent" Content="Create" Command="{Binding CreateNetworkCommand}" />
+                    <Button Content="Cancel" Command="{Binding ToggleCreateNetworkCommand}" />
+                    <TextBlock Classes="error" VerticalAlignment="Center" FontSize="12" Text="{Binding CreateNetworkError}"
+                               IsVisible="{Binding HasCreateNetworkError}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <TextBlock DockPanel.Dock="Top" Classes="muted small" Margin="4,0,0,6" Text="{Binding PruneStatus}"
+                         IsVisible="{Binding PruneStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+              <!-- Shown while rows are ticked, or after a bulk remove reports back -->
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="4,0,0,8" DataContext="{Binding NetworkSelection}"
+                          x:DataType="vm:RowSelection">
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasChecked}">
+                  <TextBlock Classes="small" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding SelectionText}" />
+                  <Button Classes="danger" Content="Remove…" Command="{Binding RemoveCommand}" />
+                  <Button Classes="subtle" Content="Clear" Command="{Binding ClearCommand}" />
+                </StackPanel>
+                <ProgressBar IsIndeterminate="True" Width="40" MinWidth="40" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" />
+                <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding Status}" IsVisible="{Binding HasStatus}" />
+              </StackPanel>
+
+              <DataGrid x:Name="NetworkGrid" ColumnReordered="OnColumnReordered" ItemsSource="{Binding VisibleNetworks}" CanUserSortColumns="True">
+                <DataGrid.Columns>
+                  <!-- Checkbox column: the header selects every shown row -->
+                  <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserReorder="False" CanUserSort="False">
+                    <DataGridTemplateColumn.Header>
+                      <CheckBox Loaded="OnHeaderCheckBoxLoaded" ToolTip.Tip="Select all shown networks" MinWidth="0"
+                                IsChecked="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).NetworkSelection.AllChecked}" />
+                    </DataGridTemplateColumn.Header>
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:NetworkViewModel">
+                        <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" MinWidth="0" HorizontalAlignment="Center" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="Name" Width="2*" MinWidth="180" SortMemberPath="Name">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:NetworkViewModel">
+                        <StackPanel Margin="8,4" VerticalAlignment="Center" ToolTip.Tip="{Binding ShortId}">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Ellipse Classes="dot" Classes.online="{Binding IsInUse}"
+                                     ToolTip.Tip="Green: at least one container is connected" />
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                          <TextBlock Classes="error" IsVisible="{Binding HasError}" Text="{Binding Error}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Context" Width="120" SortMemberPath="ContextName"
+                                      x:DataType="vm:NetworkViewModel" Binding="{Binding ContextName}" />
+                  <DataGridTextColumn Header="Driver" Width="80"
+                                      x:DataType="vm:NetworkViewModel" Binding="{Binding Driver}" />
+                  <DataGridTextColumn Header="Subnet" Width="1.5*"
+                                      x:DataType="vm:NetworkViewModel" Binding="{Binding SubnetsText}" />
+                  <DataGridTextColumn Header="Compose project" Width="120"
+                                      x:DataType="vm:NetworkViewModel" Binding="{Binding ComposeProject}" />
+                  <DataGridTemplateColumn Header="Connected containers" Width="2*" SortMemberPath="UsedByText">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:NetworkViewModel">
+                        <TextBlock Margin="8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Text="{Binding UsedByText}" ToolTip.Tip="{Binding UsedByTooltip}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Flags" Width="110"
+                                      x:DataType="vm:NetworkViewModel" Binding="{Binding FlagsText}" />
+                  <DataGridTextColumn Header="Created" Width="110" SortMemberPath="Created"
+                                      x:DataType="vm:NetworkViewModel" Binding="{Binding CreatedText}" />
+                  <DataGridTemplateColumn Header="Actions" Width="80" CanUserResize="False" CanUserReorder="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate x:DataType="vm:NetworkViewModel">
+                        <Panel HorizontalAlignment="Right" Margin="0,0,6,0">
+                          <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding ShowActions}">
+                            <ProgressBar IsIndeterminate="True" Width="30" MinWidth="30" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" />
+                            <Button Classes="icon destructive" Command="{Binding AskRemoveCommand}" IsVisible="{Binding CanRemove}"
+                                    ToolTip.Tip="Remove network (refused while containers are connected)">
+                              <PathIcon Data="{StaticResource IconDelete}" />
+                            </Button>
+                          </StackPanel>
+                          <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsConfirmingRemove}">
+                            <TextBlock Classes="small" VerticalAlignment="Center" Text="Remove?" />
+                            <Button Classes="danger small" Content="Yes" Command="{Binding RemoveCommand}"
+                                    />
+                            <Button Classes="small" Content="No" Command="{Binding CancelRemoveCommand}" />
+                          </StackPanel>
+                        </Panel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+          </DockPanel>
+
+          <!-- ======== Builds ======== -->
+          <DockPanel IsVisible="{Binding IsBuildsTab}">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="toolbar">
+                <PathIcon Data="{StaticResource NavVolumes}" Width="14" Height="14" Opacity="0.6" />
+                <TextBlock Classes="muted small" Text="{Binding BuildCacheText}" TextTrimming="CharacterEllipsis" MaxWidth="760"
+                           ToolTip.Tip="{Binding BuildCacheText}" />
+                <TextBlock Classes="muted small" Text="{Binding SingleContextHint}" />
+              </StackPanel>
+              <Panel Grid.Column="1" VerticalAlignment="Center">
+                <Button Content="{Binding PruneLabel}" Command="{Binding AskPruneCommand}" IsVisible="{Binding ShowPruneButton}" />
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingPrune}">
+                  <TextBlock Classes="small" VerticalAlignment="Center" Text="{Binding PruneConfirmText}" />
+                  <Button Classes="danger" Content="Prune" Command="{Binding PruneCommand}" />
+                  <Button Content="Cancel" Command="{Binding CancelPruneCommand}" />
+                </StackPanel>
+              </Panel>
+            </Grid>
+            <TextBlock DockPanel.Dock="Top" Classes="error" Margin="4,0,0,6" Text="{Binding BuildsError}"
+                       IsVisible="{Binding BuildsError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock DockPanel.Dock="Top" Classes="muted small" Margin="4,0,0,6" Text="{Binding PruneStatus}"
+                       IsVisible="{Binding PruneStatus, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <!-- Shown while rows are ticked, or after a bulk remove reports back -->
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="4,0,0,8" DataContext="{Binding BuildSelection}"
+                        x:DataType="vm:RowSelection">
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasChecked}">
+                <TextBlock Classes="small" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding SelectionText}" />
+                <Button Classes="danger" Content="Remove…" Command="{Binding RemoveCommand}" />
+                <Button Classes="subtle" Content="Clear" Command="{Binding ClearCommand}" />
+              </StackPanel>
+              <ProgressBar IsIndeterminate="True" Width="40" MinWidth="40" VerticalAlignment="Center" IsVisible="{Binding IsBusy}" />
+              <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding Status}" IsVisible="{Binding HasStatus}" />
+            </StackPanel>
+
+            <DataGrid x:Name="BuildGrid" ColumnReordered="OnColumnReordered" ItemsSource="{Binding VisibleBuilds}" CanUserSortColumns="True">
+              <DataGrid.Columns>
+                <!-- Checkbox column: the header selects every shown row -->
+                <DataGridTemplateColumn Width="44" CanUserResize="False" CanUserReorder="False" CanUserSort="False">
+                  <DataGridTemplateColumn.Header>
+                    <CheckBox Loaded="OnHeaderCheckBoxLoaded" ToolTip.Tip="Select all shown builds" MinWidth="0"
+                              IsChecked="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).BuildSelection.AllChecked}" />
+                  </DataGridTemplateColumn.Header>
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:BuildViewModel">
+                      <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" MinWidth="0" HorizontalAlignment="Center" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Build" Width="2*" MinWidth="200" SortMemberPath="Name">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:BuildViewModel">
+                      <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,4" VerticalAlignment="Center" ToolTip.Tip="{Binding ErrorText}">
+                        <Ellipse Classes="dot" Classes.online="{Binding IsCompleted}" Classes.offline="{Binding IsFailed}"
+                                 Classes.checking="{Binding IsRunning}" />
+                        <Button Classes="link" ToolTip.Tip="Show this build's log"
+                                Command="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).OpenBuildLogsCommand}"
+                                CommandParameter="{Binding}">
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        </Button>
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Context" Width="120" SortMemberPath="ContextName"
+                                    x:DataType="vm:BuildViewModel" Binding="{Binding ContextName}" />
+                <DataGridTemplateColumn Header="Status" Width="110" SortMemberPath="StatusText">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:BuildViewModel">
+                      <TextBlock Margin="8,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding StatusText}"
+                                 Classes.ok="{Binding IsCompleted}" Classes.failed="{Binding IsFailed}" Classes.running="{Binding IsRunning}" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Duration" Width="100" SortMemberPath="DurationSort"
+                                    x:DataType="vm:BuildViewModel" Binding="{Binding DurationText}" />
+                <DataGridTextColumn Header="Steps" Width="150"
+                                    x:DataType="vm:BuildViewModel" Binding="{Binding StepsText}" />
+                <DataGridTextColumn Header="Started" Width="130" SortMemberPath="Created"
+                                    x:DataType="vm:BuildViewModel" Binding="{Binding CreatedText}" />
+                <DataGridTemplateColumn Header="Actions" Width="80" CanUserResize="False" CanUserReorder="False">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate x:DataType="vm:BuildViewModel">
+                      <Button Classes="small" Content="Logs" Margin="6,0" HorizontalAlignment="Right"
+                              Command="{Binding $parent[DataGrid].((vm:MainWindowViewModel)DataContext).OpenBuildLogsCommand}"
+                              CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+          </DockPanel>
+
+          <!-- ======== Logs: several containers, merged by time ======== -->
+          <Panel IsVisible="{Binding IsLogsTab}">
+            <Grid DataContext="{Binding LogsPage}" x:DataType="vm:MergedLogsViewModel" ColumnDefinitions="250,12,*" Margin="0,10,0,0">
+              <!-- Pick containers -->
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
+                  <TextBlock Text="Containers" FontWeight="SemiBold" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Classes="small" Content="All running" Command="{Binding SelectRunningCommand}" />
+                    <Button Classes="small subtle" Content="None" Command="{Binding SelectNoneCommand}" />
+                  </StackPanel>
+                </StackPanel>
+                <ListBox ItemsSource="{Binding Sources}" Background="Transparent">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:LogSourceViewModel">
+                      <Grid ColumnDefinitions="Auto,Auto,*" ToolTip.Tip="{Binding ContextName}">
+                        <CheckBox IsChecked="{Binding IsSelected}" MinWidth="0" Margin="0,0,6,0" />
+                        <Border Grid.Column="1" Width="10" Height="10" CornerRadius="3" Margin="0,0,8,0" VerticalAlignment="Center"
+                                Background="{Binding Color}" IsVisible="{Binding IsSelected}" />
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                          <TextBlock Classes="muted" FontSize="11" Text="{Binding ContextName}" />
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+
+              <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+
+              <!-- Merged stream -->
+              <DockPanel Grid.Column="2">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBox Width="280" PlaceholderText="Filter log lines or container names" Text="{Binding Filter}" />
+                    <CheckBox Content="Follow" IsChecked="{Binding Follow}" VerticalAlignment="Center" />
+                    <Button Classes="subtle" Content="Clear" Command="{Binding ClearCommand}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <TextBlock Classes="small" Foreground="{StaticResource CheckingBrush}" Text="{Binding Status}" IsVisible="{Binding HasStatus}" />
+                    <TextBlock Classes="muted small" Text="{Binding Summary}" />
+                  </StackPanel>
+                </Grid>
+                <Border CornerRadius="6" Background="{StaticResource TerminalBackgroundBrush}" Padding="0,4">
+                  <ListBox x:Name="MergedLogList" ItemsSource="{Binding Lines}" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:MergedLogLine">
+                        <Grid ColumnDefinitions="96,150,*">
+                          <TextBlock Classes="log" Opacity="0.55" Foreground="{StaticResource TerminalForegroundBrush}" Text="{Binding TimeText}" />
+                          <TextBlock Grid.Column="1" Classes="log" FontWeight="SemiBold" Margin="0,0,10,0" TextTrimming="CharacterEllipsis"
+                                     Foreground="{Binding SourceColor}" Text="{Binding SourceName}" />
+                          <TextBlock Grid.Column="2" Classes="log"
+                                     Classes.stderr="{Binding IsStdErr}" Text="{Binding Text}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Border>
+              </DockPanel>
+            </Grid>
+          </Panel>        </Panel>
+
+        <!-- Overlays: offline context, or nothing to show -->
+        <TextBlock Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   IsVisible="{Binding HasNothingToShow}" Text="Nothing to show." IsHitTestVisible="False" />
+        <Border IsVisible="{Binding HasScopeError}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                MaxWidth="560" Padding="20" CornerRadius="8"
+                Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                BorderBrush="{StaticResource OfflineBrush}" BorderThickness="1">
+          <StackPanel Spacing="6">
+            <TextBlock Text="This context is offline" FontWeight="SemiBold" />
+            <SelectableTextBlock Text="{Binding ScopeError}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </Panel>
+
+      <!-- Splitter + logs pane: the code-behind sizes row 3 when logs open/close -->
+      <GridSplitter Grid.Row="2" Height="5" ResizeDirection="Rows"
+                    IsVisible="{Binding ShowPane}" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+
+      <Border Grid.Row="3" IsVisible="{Binding ShowPane}"
+              Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+        <DockPanel>
+          <!-- Pane header: Logs / Shell switch, container title, per-tab controls, close -->
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="10,6,8,6">
+            <TabStrip SelectedIndex="{Binding PaneTabIndex}" VerticalAlignment="Center">
+              <TabStripItem Content="Logs" FontSize="13" MinHeight="28" Padding="10,0" />
+              <TabStripItem Content="Shell" FontSize="13" MinHeight="28" Padding="10,0" />
+              <TabStripItem Content="Files" FontSize="13" MinHeight="28" Padding="10,0" />
+            </TabStrip>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="12,0,0,0" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Logs.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding Logs.Status}" IsVisible="{Binding IsLogsPaneTab}" />
+              <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding CurrentShell.Status}" IsVisible="{Binding IsShellPaneTab}" />
+            </StackPanel>
+
+            <!-- Logs controls -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsLogsPaneTab}">
+              <CheckBox Content="Follow" IsChecked="{Binding Logs.Follow}" />
+              <Button Content="Reconnect" Command="{Binding Logs.ReconnectCommand}" />
+              <Button Content="Clear" Command="{Binding Logs.ClearCommand}" />
+            </StackPanel>
+
+            <!-- Shell controls -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsShellPaneTab}">
+              <TextBlock Classes="muted small" VerticalAlignment="Center" Margin="0,0,6,0"
+                         Text="Ctrl+Shift+C / V to copy and paste" IsVisible="{Binding HasCurrentShell}" />
+              <Button Content="Reconnect" Command="{Binding CurrentShell.ReconnectCommand}"
+                      IsVisible="{Binding HasCurrentShell}" />
+              <Button Content="End session" Command="{Binding CurrentShell.EndCommand}"
+                      IsVisible="{Binding HasCurrentShell}" />
+            </StackPanel>
+
+            <Button Classes="icon" Grid.Column="3" ToolTip.Tip="Close pane (open shells keep running)" Margin="6,0,0,0"
+                    Command="{Binding CloseLogsCommand}">
+              <PathIcon Data="{StaticResource IconClose}" />
+            </Button>
+          </Grid>
+
+          <Panel>
+            <!-- Logs -->
+            <ListBox x:Name="LogList" ItemsSource="{Binding Logs.Lines}" SelectionMode="Multiple"
+                     IsVisible="{Binding IsLogsPaneTab}"
+                     Background="Transparent" KeyDown="OnLogKeyDown"
+                     ToolTip.Tip="Ctrl+C copies selected lines · Ctrl+A selects all">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="engine:LogLine">
+                  <TextBlock Classes="log" Classes.stderr="{Binding IsStdErr}" Text="{Binding Text}" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Shell: the code-behind puts the session's terminal control in ShellHost -->
+            <Panel IsVisible="{Binding IsShellPaneTab}">
+              <Panel x:Name="ShellHost" Background="{StaticResource TerminalBackgroundBrush}" Margin="8,0,8,8" ClipToBounds="True"
+                     IsVisible="{Binding HasCurrentShell}" />
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
+                          IsVisible="{Binding !HasCurrentShell}">
+                <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{Binding ShellPrompt}" />
+                <Button Classes="accent" Content="Open shell" HorizontalAlignment="Center"
+                        Command="{Binding StartShellCommand}" IsVisible="{Binding CanStartShell}" />
+              </StackPanel>
+            </Panel>
+
+            <!-- Files: browse / upload / edit / download / delete inside the container -->
+            <ContentControl IsVisible="{Binding IsFilesPaneTab}" Content="{Binding CurrentFiles}">
+              <ContentControl.DataTemplates>
+                <DataTemplate x:DataType="vm:FileBrowserViewModel">
+                  <DockPanel Margin="8,0,8,6">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,0,6">
+                      <Button Classes="icon" Command="{Binding UpCommand}" ToolTip.Tip="Up one folder">
+                        <PathIcon Data="{StaticResource IconArrowUp}" />
+                      </Button>
+                      <Button Grid.Column="1" Classes="icon" Command="{Binding RefreshCommand}" ToolTip.Tip="Refresh">
+                        <PathIcon Data="{StaticResource IconRestart}" />
+                      </Button>
+                      <TextBox Grid.Column="2" Margin="6,0" Text="{Binding PathInput}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                               ToolTip.Tip="Type a path and press Enter">
+                        <TextBox.KeyBindings>
+                          <KeyBinding Gesture="Enter" Command="{Binding GoToPathCommand}" />
+                        </TextBox.KeyBindings>
+                      </TextBox>
+                      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
+                        <Button Classes="accent" Content="Upload…" Command="{Binding UploadCommand}" />
+                        <Button Content="New folder" Command="{Binding NewFolderCommand}" />
+                        <Button Content="New file" Command="{Binding NewFileCommand}" />
+                        <Button Content="Edit" Command="{Binding EditCommand}" ToolTip.Tip="Open a text file in the editor (double-click works too)" />
+                        <Button Content="Download…" Command="{Binding DownloadCommand}" ToolTip.Tip="Folders download as a .tar archive" />
+                        <Button Content="Rename…" Command="{Binding RenameCommand}" />
+                        <Button Classes="danger" Content="Delete…" Command="{Binding DeleteCommand}" />
+                      </StackPanel>
+                    </Grid>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="2,4,0,0">
+                      <ProgressBar IsIndeterminate="True" Width="50" MinWidth="50" IsVisible="{Binding IsBusy}" />
+                      <TextBlock Classes="small" Text="{Binding Status}" IsVisible="{Binding HasStatus}" Classes.error="{Binding StatusIsError}"
+                                 TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Entries}" SelectedItem="{Binding Selected}" CanUserSortColumns="True"
+                              DoubleTapped="OnFileDoubleTapped">
+                      <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Name" Width="2*" MinWidth="200" SortMemberPath="Name">
+                          <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="vm:FileRow">
+                              <StackPanel Orientation="Horizontal" Spacing="8" Margin="8,0" VerticalAlignment="Center">
+                                <Panel Width="14" Height="14">
+                                  <PathIcon Data="{StaticResource IconFolder}" Foreground="#D9A21B" IsVisible="{Binding IsDirectory}" />
+                                  <PathIcon Data="{StaticResource IconFile}" Opacity="0.6" IsVisible="{Binding IsFile}" />
+                                  <PathIcon Data="{StaticResource IconLink}" Opacity="0.7" IsVisible="{Binding IsSymlink}" />
+                                </Panel>
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Size" Width="90" SortMemberPath="Size" x:DataType="vm:FileRow" Binding="{Binding SizeText}" />
+                        <DataGridTextColumn Header="Modified" Width="140" SortMemberPath="Modified" x:DataType="vm:FileRow" Binding="{Binding ModifiedText}" />
+                        <DataGridTextColumn Header="Permissions" Width="110" x:DataType="vm:FileRow" Binding="{Binding Permissions}" FontFamily="{StaticResource MonoFont}" />
+                        <DataGridTextColumn Header="Owner" Width="120" x:DataType="vm:FileRow" Binding="{Binding Owner}" />
+                      </DataGrid.Columns>
+                    </DataGrid>
+                  </DockPanel>
+                </DataTemplate>
+              </ContentControl.DataTemplates>
+            </ContentControl>
+          </Panel>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Grid>
+  </DockPanel>
+</Window>

@@ -1,0 +1,109 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DockerDesktopExtended.App.ViewModels"
+        xmlns:views="using:DockerDesktopExtended.App.Views"
+        x:Class="DockerDesktopExtended.App.Views.ImageLayersWindow"
+        x:DataType="vm:ImageLayersViewModel"
+        Title="{Binding Title}"
+        Width="1100" Height="720" MinWidth="700" MinHeight="400"
+        WindowStartupLocation="CenterOwner"
+        WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True">
+
+  <Window.Styles>
+    <Style Selector="TextBlock.key">
+      <Setter Property="Opacity" Value="0.6" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,0,12,4" />
+    </Style>
+    <Style Selector="SelectableTextBlock.value">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="DataGrid">
+      <Setter Property="IsReadOnly" Value="True" />
+      <Setter Property="CanUserResizeColumns" Value="True" />
+      <Setter Property="GridLinesVisibility" Value="None" />
+      <Setter Property="HeadersVisibility" Value="Column" />
+      <Setter Property="SelectionMode" Value="Single" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <!-- Metadata-only steps (ENV, CMD, …) are dimmed: they add no data -->
+    <Style Selector="DataGridRow.empty">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="{Binding $parent[Window].OffScreenMargin}">
+    <views:TitleBar DockPanel.Dock="Top" />
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto,140" Margin="20,14,20,16">
+      <!-- Header -->
+      <StackPanel Spacing="2">
+        <SelectableTextBlock Text="{Binding DisplayName}" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock Classes="muted small" Text="{Binding ContextName, StringFormat='on {0}'}" />
+      </StackPanel>
+
+      <!-- Summary -->
+      <Grid Grid.Row="1" Margin="0,14,0,12" ColumnDefinitions="Auto,*,24,Auto,*"
+            RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+        <TextBlock Grid.Row="0" Classes="key" Text="Image ID" />
+        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="value" Text="{Binding ShortId}" />
+        <TextBlock Grid.Row="1" Classes="key" Text="Size" />
+        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding SizeText}" />
+        <TextBlock Grid.Row="2" Classes="key" Text="Created" />
+        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding CreatedText}" />
+        <TextBlock Grid.Row="3" Classes="key" Text="Platform" />
+        <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="value" Text="{Binding Platform}" />
+        <TextBlock Grid.Row="4" Classes="key" Text="Layers" />
+        <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="value" Text="{Binding LayersText}" />
+
+        <TextBlock Grid.Row="0" Grid.Column="3" Classes="key" Text="Entrypoint" />
+        <SelectableTextBlock Grid.Row="0" Grid.Column="4" Classes="value" Text="{Binding Entrypoint}" />
+        <TextBlock Grid.Row="1" Grid.Column="3" Classes="key" Text="Command" />
+        <SelectableTextBlock Grid.Row="1" Grid.Column="4" Classes="value" Text="{Binding Command}" />
+        <TextBlock Grid.Row="2" Grid.Column="3" Classes="key" Text="Working dir" />
+        <SelectableTextBlock Grid.Row="2" Grid.Column="4" Classes="value" Text="{Binding WorkingDir}" />
+        <TextBlock Grid.Row="3" Grid.Column="3" Classes="key" Text="User" />
+        <SelectableTextBlock Grid.Row="3" Grid.Column="4" Classes="value" Text="{Binding User}" />
+        <TextBlock Grid.Row="4" Grid.Column="3" Classes="key" Text="Exposed ports" />
+        <SelectableTextBlock Grid.Row="4" Grid.Column="4" Classes="value" Text="{Binding Ports}" />
+      </Grid>
+
+      <!-- Layers -->
+      <Panel Grid.Row="2">
+        <DataGrid x:Name="LayerGrid" ItemsSource="{Binding Layers}" SelectedItem="{Binding SelectedLayer}"
+                  LoadingRow="OnLoadingRow">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="#" Width="44" x:DataType="vm:LayerRow" Binding="{Binding Step}" />
+            <DataGridTextColumn Header="Step" Width="80" x:DataType="vm:LayerRow" Binding="{Binding Kind}" />
+            <DataGridTextColumn Header="Size" Width="100" x:DataType="vm:LayerRow" Binding="{Binding SizeText}" SortMemberPath="Size" />
+            <DataGridTextColumn Header="Created" Width="135" x:DataType="vm:LayerRow" Binding="{Binding CreatedText}" SortMemberPath="Created" />
+            <DataGridTemplateColumn Header="Instruction" Width="*">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:LayerRow">
+                  <TextBlock Margin="8,0" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                             TextTrimming="CharacterEllipsis" Text="{Binding Instruction}" ToolTip.Tip="{Binding Instruction}" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+        <ProgressBar IsIndeterminate="True" Width="120" VerticalAlignment="Center" IsVisible="{Binding IsLoading}" />
+        <SelectableTextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="600"
+                             Foreground="{StaticResource OfflineBrush}" IsVisible="{Binding HasError}" Text="{Binding Error}" />
+      </Panel>
+
+      <!-- Selected step, in full -->
+      <TextBlock Grid.Row="3" Classes="key" Margin="0,12,0,4" Text="Selected step (full instruction)" />
+      <Border Grid.Row="4" CornerRadius="4" Padding="10,8" Background="{StaticResource TerminalBackgroundBrush}">
+        <ScrollViewer>
+          <SelectableTextBlock Text="{Binding SelectedLayer.Instruction}" TextWrapping="Wrap"
+                               FontFamily="{StaticResource MonoFont}" FontSize="12"
+                               Foreground="{StaticResource TerminalForegroundBrush}" />
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

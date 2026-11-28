@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DockerDesktopExtended.App.Views.TitleBar"
+             Height="36" Background="{StaticResource TitleBarBrush}">
+  <!-- Drag anywhere that isn't a button; double-click to maximize / restore. -->
+  <Grid x:Name="DragArea" ColumnDefinitions="Auto,Auto,*,Auto" Background="Transparent">
+    <PathIcon Data="{StaticResource IconLayers}" Width="16" Height="16" Margin="14,0,10,0"
+              Foreground="#60A5FA" VerticalAlignment="Center" />
+    <TextBlock x:Name="TitleText" Grid.Column="1" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+               Foreground="{StaticResource TitleBarForegroundBrush}" />
+    <!-- Optional extra content after the title (e.g. the current context) -->
+    <ContentPresenter x:Name="Extra" Grid.Column="2" VerticalAlignment="Center" Margin="14,0,0,0"
+                      Foreground="{StaticResource TitleBarForegroundBrush}" />
+
+    <StackPanel Grid.Column="3" Orientation="Horizontal">
+      <Button x:Name="MinimizeButton" Classes="caption" ToolTip.Tip="Minimize">
+        <PathIcon Data="{StaticResource CaptionMinimize}" />
+      </Button>
+      <Button x:Name="MaximizeButton" Classes="caption" ToolTip.Tip="Maximize">
+        <PathIcon x:Name="MaximizeIcon" Data="{StaticResource CaptionMaximize}" />
+      </Button>
+      <Button x:Name="CloseButton" Classes="caption close" ToolTip.Tip="Close">
+        <PathIcon Data="{StaticResource CaptionClose}" />
+      </Button>
+    </StackPanel>
+  </Grid>
+</UserControl>

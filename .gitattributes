@@ -1,0 +1,4 @@
+* text=auto
+# Git hooks run under sh, which chokes on CRLF.
+.husky/** text eol=lf
+*.sh text eol=lf

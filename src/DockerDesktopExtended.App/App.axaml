@@ -1,0 +1,328 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="DockerDesktopExtended.App.App"
+             RequestedThemeVariant="Default">
+
+  <Application.Resources>
+   <ResourceDictionary>
+    <!-- Theme-aware colours: the app follows Windows light / dark mode -->
+    <ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary x:Key="Light">
+        <!-- Dim line between grid rows -->
+        <SolidColorBrush x:Key="RowDividerBrush" Color="#EEF0F2" />
+        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="LinkBrush" Color="#2563EB" />
+        <SolidColorBrush x:Key="SwitchTrackOffBrush" Color="#C7CCD3" />
+        <SolidColorBrush x:Key="SwitchThumbOffBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="SwitchThumbBorderOffBrush" Color="#B4BAC2" />
+        <SolidColorBrush x:Key="SwitchTrackOnBrush" Color="#A9C8FB" />
+        <SolidColorBrush x:Key="SwitchThumbOnBrush" Color="#2F7BF5" />
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Dark">
+        <SolidColorBrush x:Key="RowDividerBrush" Color="#FFFFFF" Opacity="0.06" />
+        <!-- Soft slate instead of Fluent's pure black -->
+        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#171A20" />
+        <!-- Lighter blue so links stay readable on the dark background -->
+        <SolidColorBrush x:Key="LinkBrush" Color="#6CA8FF" />
+        <SolidColorBrush x:Key="SwitchTrackOffBrush" Color="#4A4F58" />
+        <SolidColorBrush x:Key="SwitchThumbOffBrush" Color="#E8E8E8" />
+        <SolidColorBrush x:Key="SwitchThumbBorderOffBrush" Color="Transparent" />
+        <SolidColorBrush x:Key="SwitchTrackOnBrush" Color="#1D4F99" />
+        <SolidColorBrush x:Key="SwitchThumbOnBrush" Color="#3B8BFF" />
+      </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!--
+      Toggle switch: a slim rounded track with a larger round knob that slides across it
+      (grey when off, blue when on). Applied to a CheckBox with Theme="{StaticResource SwitchTheme}";
+      the label is its Content. (Fluent's ToggleSwitch template needs drag-knob parts this look doesn't use.)
+    -->
+    <ControlTheme x:Key="SwitchTheme" TargetType="CheckBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel Orientation="Horizontal" Spacing="10" Background="{TemplateBinding Background}">
+            <!-- Sizes are multiples of 4 so knob and track stay centred at 100 / 125 / 150 % scaling
+                 (a half-pixel offset gets rounded differently for each and the knob looks off centre). -->
+            <Panel Width="40" Height="20" VerticalAlignment="Center">
+              <Border Name="Track" Height="12" CornerRadius="6" Margin="2,0" VerticalAlignment="Center"
+                      Background="{DynamicResource SwitchTrackOffBrush}">
+                <Border.Transitions>
+                  <Transitions><BrushTransition Property="Background" Duration="0:0:0.15" /></Transitions>
+                </Border.Transitions>
+              </Border>
+              <Ellipse Name="Thumb" Width="20" Height="20" HorizontalAlignment="Left" VerticalAlignment="Center"
+                       Fill="{DynamicResource SwitchThumbOffBrush}" Stroke="{DynamicResource SwitchThumbBorderOffBrush}"
+                       StrokeThickness="1" RenderTransform="translateX(0px)">
+                <Ellipse.Transitions>
+                  <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.15" Easing="CubicEaseOut" />
+                  </Transitions>
+                </Ellipse.Transitions>
+              </Ellipse>
+            </Panel>
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center"
+                              IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:checked /template/ Border#Track">
+        <Setter Property="Background" Value="{DynamicResource SwitchTrackOnBrush}" />
+      </Style>
+      <Style Selector="^:checked /template/ Ellipse#Thumb">
+        <Setter Property="Fill" Value="{DynamicResource SwitchThumbOnBrush}" />
+        <Setter Property="Stroke" Value="Transparent" />
+        <Setter Property="RenderTransform" Value="translateX(20px)" />
+      </Style>
+      <Style Selector="^:pointerover /template/ Ellipse#Thumb">
+        <Setter Property="Opacity" Value="0.9" />
+      </Style>
+      <Style Selector="^:disabled">
+        <Setter Property="Opacity" Value="0.5" />
+      </Style>
+    </ControlTheme>
+
+    <!-- Icons (Material Design Icons, Apache 2.0) -->
+    <StreamGeometry x:Key="IconPlay">M8,5.14V19.14L19,12.14L8,5.14Z</StreamGeometry>
+    <StreamGeometry x:Key="IconStop">M18,18H6V6H18V18Z</StreamGeometry>
+    <StreamGeometry x:Key="IconRestart">M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z</StreamGeometry>
+    <StreamGeometry x:Key="IconDelete">M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z</StreamGeometry>
+    <StreamGeometry x:Key="IconChevron">M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z</StreamGeometry>
+    <StreamGeometry x:Key="IconLayers">M12,16L19.36,10.27L21,9L12,2L3,9L4.63,10.27M12,18.54L4.62,12.81L3,14.07L12,21.07L21,14.07L19.37,12.8L12,18.54Z</StreamGeometry>
+    <StreamGeometry x:Key="IconConsole">M20,19V7H4V19H20M20,3A2,2 0 0,1 22,5V19A2,2 0 0,1 20,21H4A2,2 0 0,1 2,19V5C2,3.89 2.9,3 4,3H20M13,17V15H18V17H13M9.58,13L5.57,9H8.4L11.7,12.3C12.09,12.69 12.09,13.33 11.7,13.72L8.42,17H5.59L9.58,13Z</StreamGeometry>
+    <StreamGeometry x:Key="IconArrowDown">M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z</StreamGeometry>
+    <StreamGeometry x:Key="IconArrowUp">M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z</StreamGeometry>
+    <!-- Caption buttons (Segoe-style thin glyphs drawn as paths so they look the same everywhere) -->
+    <StreamGeometry x:Key="CaptionMinimize">M0,5 H10 V6 H0 Z</StreamGeometry>
+    <StreamGeometry x:Key="CaptionMaximize">M0,0 H10 V10 H0 Z M1,1 V9 H9 V1 Z</StreamGeometry>
+    <StreamGeometry x:Key="CaptionRestore">M2,0 H10 V8 H8 V10 H0 V2 H2 Z M3,1 V2 H8 V7 H9 V1 Z M1,3 V9 H7 V3 Z</StreamGeometry>
+    <StreamGeometry x:Key="CaptionClose">M0.7,0 L5,4.3 L9.3,0 L10,0.7 L5.7,5 L10,9.3 L9.3,10 L5,5.7 L0.7,10 L0,9.3 L4.3,5 L0,0.7 Z</StreamGeometry>
+    <!-- Navigation icons (Material Design Icons, Apache 2.0) -->
+    <StreamGeometry x:Key="NavContainers">M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5M12,4.15L6.04,7.5L12,10.85L17.96,7.5L12,4.15M5,15.91L11,19.29V12.58L5,9.21V15.91M19,15.91V9.21L13,12.58V19.29L19,15.91Z</StreamGeometry>
+    <StreamGeometry x:Key="NavVolumes">M12,3C7.58,3 4,4.79 4,7C4,9.21 7.58,11 12,11C16.42,11 20,9.21 20,7C20,4.79 16.42,3 12,3M4,9V12C4,14.21 7.58,16 12,16C16.42,16 20,14.21 20,12V9C20,11.21 16.42,13 12,13C7.58,13 4,11.21 4,9M4,14V17C4,19.21 7.58,21 12,21C16.42,21 20,19.21 20,17V14C20,16.21 16.42,18 12,18C7.58,18 4,16.21 4,14Z</StreamGeometry>
+    <StreamGeometry x:Key="NavNetworks">M10,2C8.89,2 8,2.89 8,4V7C8,8.11 8.89,9 10,9H11V11H2V13H6V15H5C3.89,15 3,15.89 3,17V20C3,21.11 3.89,22 5,22H9C10.11,22 11,21.11 11,20V17C11,15.89 10.11,15 9,15H8V13H16V15H15C13.89,15 13,15.89 13,17V20C13,21.11 13.89,22 15,22H19C20.11,22 21,21.11 21,20V17C21,15.89 20.11,15 19,15H18V13H22V11H13V9H14C15.11,9 16,8.11 16,7V4C16,2.89 15.11,2 14,2H10M10,4H14V7H10V4M5,17H9V20H5V17M15,17H19V20H15V17Z</StreamGeometry>
+    <StreamGeometry x:Key="NavBuilds">M2,19.63L13.43,8.2L12.72,7.5L14.14,6.07L12,3.89C13.2,2.7 15.09,2.7 16.27,3.89L19.87,7.5L18.45,8.91H21.29L22,9.62L18.45,13.21L17.74,12.5V9.62L16.27,11.04L15.56,10.33L4.13,21.76L2,19.63Z</StreamGeometry>
+    <StreamGeometry x:Key="NavLogs">M14,17H7V15H14M17,13H7V11H17M17,9H7V7H17M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3Z</StreamGeometry>
+    <StreamGeometry x:Key="IconFolder">M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z</StreamGeometry>
+    <StreamGeometry x:Key="IconFile">M13,9V3.5L18.5,9M6,2C4.89,2 4,2.89 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2H6Z</StreamGeometry>
+    <StreamGeometry x:Key="IconLink">M10.59,13.41C11,13.8 11,14.44 10.59,14.83C10.2,15.22 9.56,15.22 9.17,14.83C7.22,12.88 7.22,9.71 9.17,7.76L12.71,4.22C14.66,2.27 17.83,2.27 19.78,4.22C21.73,6.17 21.73,9.34 19.78,11.29L18.29,12.78C18.3,11.96 18.17,11.14 17.89,10.36L18.36,9.88C19.54,8.71 19.54,6.81 18.36,5.64C17.19,4.46 15.29,4.46 14.12,5.64L10.59,9.17C9.41,10.34 9.41,12.24 10.59,13.41M13.41,9.17C13.8,8.78 14.44,8.78 14.83,9.17C16.78,11.12 16.78,14.29 14.83,16.24L11.29,19.78C9.34,21.73 6.17,21.73 4.22,19.78C2.27,17.83 2.27,14.66 4.22,12.71L5.71,11.22C5.7,12.04 5.83,12.86 6.11,13.65L5.64,14.12C4.46,15.29 4.46,17.19 5.64,18.36C6.81,19.54 8.71,19.54 9.88,18.36L13.41,14.83C14.59,13.66 14.59,11.76 13.41,10.59C13,10.2 13,9.56 13.41,9.17Z</StreamGeometry>
+    <StreamGeometry x:Key="IconCog">M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z</StreamGeometry>
+    <StreamGeometry x:Key="IconClose">M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z</StreamGeometry>
+
+    <!-- Palette: slate chrome instead of black -->
+    <SolidColorBrush x:Key="TitleBarBrush" Color="#1F2937" />
+    <SolidColorBrush x:Key="TitleBarForegroundBrush" Color="#E5E7EB" />
+    <SolidColorBrush x:Key="CaptionHoverBrush" Color="#FFFFFF" Opacity="0.12" />
+    <SolidColorBrush x:Key="CaptionCloseHoverBrush" Color="#E81123" />
+    <SolidColorBrush x:Key="TerminalBackgroundBrush" Color="#1E2430" />
+    <SolidColorBrush x:Key="TerminalForegroundBrush" Color="#D8DEE9" />
+    <SolidColorBrush x:Key="StartBrush" Color="#2EA043" />
+    <SolidColorBrush x:Key="StopBrush" Color="#C9851C" />
+
+    <SolidColorBrush x:Key="OnlineBrush" Color="#2EA043" />
+    <SolidColorBrush x:Key="OfflineBrush" Color="#DA3633" />
+    <SolidColorBrush x:Key="CheckingBrush" Color="#D29922" />
+    <SolidColorBrush x:Key="StoppedBrush" Color="#8B949E" />
+
+    <FontFamily x:Key="MonoFont">Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace</FontFamily>
+   </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <!-- Every window gets the app background (Fluent's dark default is pure black) -->
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}" />
+    </Style>
+    <!-- Table header strip blends with the page instead of the theme's black / grey band -->
+    <Style Selector="DataGridColumnHeader">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <FluentTheme />
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
+
+    <!-- Status dots -->
+    <Style Selector="Ellipse.dot">
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Fill" Value="{StaticResource StoppedBrush}" />
+    </Style>
+    <Style Selector="Ellipse.dot.online"><Setter Property="Fill" Value="{StaticResource OnlineBrush}" /></Style>
+    <Style Selector="Ellipse.dot.offline"><Setter Property="Fill" Value="{StaticResource OfflineBrush}" /></Style>
+    <Style Selector="Ellipse.dot.checking"><Setter Property="Fill" Value="{StaticResource CheckingBrush}" /></Style>
+
+    <!-- Small square icon buttons for row actions -->
+    <Style Selector="Button.icon">
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon PathIcon">
+      <Setter Property="Width" Value="14" />
+      <Setter Property="Height" Value="14" />
+    </Style>
+    <Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.icon:disabled">
+      <Setter Property="Opacity" Value="0.3" />
+    </Style>
+    <Style Selector="Button.icon.destructive PathIcon">
+      <Setter Property="Foreground" Value="{StaticResource OfflineBrush}" />
+    </Style>
+
+    <!-- ===== Buttons: smaller bold text, rounder corners, colour by role =====
+         Roles: (default) neutral · accent = primary · success · warning · danger · subtle (borderless) -->
+    <Style Selector="Button">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="12,5" />
+      <Setter Property="MinHeight" Value="28" />
+    </Style>
+    <Style Selector="Button.accent">
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style Selector="Button.success /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#2EA043" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderBrush" Value="#2EA043" />
+    </Style>
+    <Style Selector="Button.success:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#278A39" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.success:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#20732F" />
+    </Style>
+
+    <Style Selector="Button.warning /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#C9851C" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderBrush" Value="#C9851C" />
+    </Style>
+    <Style Selector="Button.warning:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#B07418" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.warning:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#946214" />
+    </Style>
+
+    <Style Selector="Button.danger /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#DA3633" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderBrush" Value="#DA3633" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#BD2C29" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#9E2422" />
+    </Style>
+
+    <Style Selector="Button.subtle /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.subtle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}" />
+    </Style>
+
+    <Style Selector="Button.success:disabled, Button.warning:disabled, Button.danger:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
+    <!-- Small inline buttons (row confirmations) -->
+    <Style Selector="Button.small">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Padding" Value="9,2" />
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="CornerRadius" Value="5" />
+    </Style>
+
+    <!-- Start / stop toggle colours -->
+    <Style Selector="Button.icon PathIcon.start"><Setter Property="Foreground" Value="{StaticResource StartBrush}" /></Style>
+    <Style Selector="Button.icon PathIcon.stop"><Setter Property="Foreground" Value="{StaticResource StopBrush}" /></Style>
+
+    <!-- Link-style button (image names that open the layers window) -->
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.link /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.link:pointerover TextBlock">
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
+    </Style>
+
+    <!-- Custom title bar caption buttons -->
+    <Style Selector="Button.caption">
+      <Setter Property="Width" Value="46" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{StaticResource TitleBarForegroundBrush}" />
+    </Style>
+    <Style Selector="Button.caption PathIcon">
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+      <Setter Property="Foreground" Value="{StaticResource TitleBarForegroundBrush}" />
+    </Style>
+    <Style Selector="Button.caption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource CaptionHoverBrush}" />
+    </Style>
+    <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource CaptionCloseHoverBrush}" />
+    </Style>
+    <Style Selector="Button.caption.close:pointerover PathIcon">
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style Selector="TextBlock.muted"><Setter Property="Opacity" Value="0.65" /></Style>
+    <Style Selector="TextBlock.small"><Setter Property="FontSize" Value="12" /></Style>
+    <Style Selector="TextBlock.columnHeader">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+
+    <Style Selector="Border.badge">
+      <Setter Property="Background" Value="{DynamicResource SystemAccentColor}" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.badge > TextBlock">
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontSize" Value="9" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+  </Application.Styles>
+</Application>

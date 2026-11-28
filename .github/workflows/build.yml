@@ -1,0 +1,57 @@
+# Reusable: test and package the app on Windows, Linux and macOS.
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version stamped into the binaries and archive names.
+        type: string
+        required: true
+      retention-days:
+        type: number
+        default: 7
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            rids: win-x64 win-arm64
+          - name: Linux
+            os: ubuntu-latest
+            rids: linux-x64 linux-arm64
+          - name: macOS
+            os: macos-latest
+            rids: osx-arm64 osx-x64
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test DockerDesktopExtended.slnx --configuration Release
+
+      - name: Package
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          RIDS: ${{ matrix.rids }}
+        run: ./build/package.ps1 -Version $env:VERSION -Runtime ($env:RIDS -split ' ')
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}

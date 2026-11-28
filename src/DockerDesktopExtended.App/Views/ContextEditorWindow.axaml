@@ -1,0 +1,130 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DockerDesktopExtended.App.ViewModels"
+        xmlns:views="using:DockerDesktopExtended.App.Views"
+        x:Class="DockerDesktopExtended.App.Views.ContextEditorWindow"
+        x:DataType="vm:ContextEditorViewModel"
+        Title="{Binding Title}"
+        Width="560" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True">
+
+  <Window.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Opacity" Value="0.65" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+  <views:TitleBar DockPanel.Dock="Top" />
+  <StackPanel Margin="24,16,24,20" Spacing="14">
+
+    <!-- Name / description -->
+    <Grid ColumnDefinitions="*,16,*">
+      <StackPanel>
+        <TextBlock Classes="label" Text="Name" />
+        <TextBox Text="{Binding Name}" IsReadOnly="{Binding IsEdit}" PlaceholderText="e.g. build-server" />
+        <TextBlock Classes="hint" Margin="0,4,0,0" IsVisible="{Binding IsEdit}" Text="Docker contexts can't be renamed." />
+      </StackPanel>
+      <StackPanel Grid.Column="2">
+        <TextBlock Classes="label" Text="Description (optional)" />
+        <TextBox Text="{Binding Description}" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Connection type -->
+    <StackPanel>
+      <TextBlock Classes="label" Text="Connect with" />
+      <ComboBox SelectedIndex="{Binding KindIndex}" HorizontalAlignment="Stretch">
+        <ComboBoxItem Content="SSH  (ssh://user@host)" />
+        <ComboBoxItem Content="TCP  (tcp://host:port, optionally with TLS)" />
+        <ComboBoxItem Content="Unix socket  (unix:///var/run/docker.sock)" />
+        <ComboBoxItem Content="Windows named pipe  (npipe:////./pipe/…)" />
+      </ComboBox>
+    </StackPanel>
+
+    <!-- SSH / TCP host -->
+    <StackPanel Spacing="6" IsVisible="{Binding ShowHost}">
+      <Grid ColumnDefinitions="Auto,*,12,100">
+        <StackPanel IsVisible="{Binding IsSsh}" Width="160" Margin="0,0,12,0">
+          <TextBlock Classes="label" Text="User" />
+          <TextBox Text="{Binding User}" PlaceholderText="optional" />
+        </StackPanel>
+        <StackPanel Grid.Column="1">
+          <TextBlock Classes="label" Text="Host" />
+          <TextBox Text="{Binding Host}" PlaceholderText="hostname, IP, or ~/.ssh/config alias" />
+        </StackPanel>
+        <StackPanel Grid.Column="3">
+          <TextBlock Classes="label" Text="Port" />
+          <TextBox Text="{Binding Port}" PlaceholderText="{Binding IsSsh, Converter={x:Static vm:EditorConverters.PortPlaceholder}}" />
+        </StackPanel>
+      </Grid>
+      <TextBlock Classes="hint" Text="{Binding HostHint}" />
+    </StackPanel>
+
+    <!-- TCP TLS -->
+    <StackPanel Spacing="8" IsVisible="{Binding IsTcp}">
+      <CheckBox Content="Use TLS" IsChecked="{Binding UseTls}" />
+      <StackPanel Spacing="8" IsVisible="{Binding ShowTlsFiles}">
+        <TextBlock Classes="hint" IsVisible="{Binding HasExistingTls}"
+                   Text="This context already has certificates. Leave the boxes empty to keep them, or choose new files to replace them." />
+        <Grid ColumnDefinitions="90,*,Auto" RowDefinitions="Auto,6,Auto,6,Auto">
+          <TextBlock Grid.Row="0" VerticalAlignment="Center" Text="CA cert" />
+          <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding CaFile}" PlaceholderText="ca.pem" />
+          <Button Grid.Row="0" Grid.Column="2" Content="Browse…" Margin="6,0,0,0" Click="OnBrowse" Tag="ca" />
+
+          <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Client cert" />
+          <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding CertFile}" PlaceholderText="cert.pem" />
+          <Button Grid.Row="2" Grid.Column="2" Content="Browse…" Margin="6,0,0,0" Click="OnBrowse" Tag="cert" />
+
+          <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Client key" />
+          <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding KeyFile}" PlaceholderText="key.pem" />
+          <Button Grid.Row="4" Grid.Column="2" Content="Browse…" Margin="6,0,0,0" Click="OnBrowse" Tag="key" />
+        </Grid>
+        <CheckBox IsChecked="{Binding SkipTlsVerify}"
+                  Content="Skip verification of the engine's certificate (insecure: anyone in the middle can impersonate it)" />
+        <TextBlock Classes="hint" Text="Docker copies these files into its own config folder when you save." />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Unix socket -->
+    <StackPanel IsVisible="{Binding IsUnix}">
+      <TextBlock Classes="label" Text="Socket path" />
+      <TextBox Text="{Binding SocketPath}" />
+    </StackPanel>
+
+    <!-- Named pipe -->
+    <StackPanel IsVisible="{Binding IsPipe}">
+      <TextBlock Classes="label" Text="Pipe name" />
+      <TextBox Text="{Binding PipeName}" PlaceholderText="docker_engine" />
+      <TextBlock Classes="hint" Margin="0,4,0,0" Text="Docker Desktop: docker_engine or dockerDesktopLinuxEngine." />
+    </StackPanel>
+
+    <!-- Test result / errors -->
+    <Border IsVisible="{Binding HasTestResult}" Padding="10,8" CornerRadius="4"
+            Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Ellipse Classes="dot" Classes.online="{Binding TestSucceeded}" Classes.offline="{Binding !TestSucceeded}" />
+        <SelectableTextBlock Text="{Binding TestResult}" TextWrapping="Wrap" MaxWidth="460" />
+      </StackPanel>
+    </Border>
+    <SelectableTextBlock IsVisible="{Binding HasError}" Text="{Binding Error}" TextWrapping="Wrap"
+                         Foreground="{StaticResource OfflineBrush}" />
+
+    <!-- Buttons -->
+    <Grid ColumnDefinitions="Auto,*,Auto,8,Auto" Margin="0,6,0,0">
+      <Button Content="Test connection" Command="{Binding TestCommand}" />
+      <ProgressBar Grid.Column="1" IsIndeterminate="True" Width="60" MinWidth="60" HorizontalAlignment="Left"
+                   Margin="12,0,0,0" IsVisible="{Binding IsBusy}" />
+      <Button Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button Grid.Column="4" Content="Save" Classes="accent" Command="{Binding SaveCommand}" IsDefault="True" />
+    </Grid>
+  </StackPanel>
+  </DockPanel>
+</Window>

@@ -1,0 +1,104 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DockerDesktopExtended.App.ViewModels"
+        xmlns:views="using:DockerDesktopExtended.App.Views"
+        x:Class="DockerDesktopExtended.App.Views.SettingsWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Settings"
+        Width="820" Height="560" MinWidth="640" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        WindowDecorations="BorderOnly" ExtendClientAreaToDecorationsHint="True">
+
+  <Window.Styles>
+    <Style Selector="TabControl.settings TabItem">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="MinHeight" Value="38" />
+      <Setter Property="Padding" Value="14,0" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,10" />
+    </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="{StaticResource OfflineBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" />
+
+    <TabControl Classes="settings" TabStripPlacement="Left" Padding="0">
+
+      <!-- ============ Contexts ============ -->
+      <TabItem>
+        <TabItem.Header>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Data="{StaticResource IconLayers}" Width="14" Height="14" />
+            <TextBlock Text="Contexts" VerticalAlignment="Center" />
+          </StackPanel>
+        </TabItem.Header>
+
+        <DockPanel Margin="20,14,20,16">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <StackPanel Spacing="3">
+              <TextBlock Text="Docker contexts" FontSize="18" FontWeight="SemiBold" />
+              <TextBlock Classes="muted small" TextWrapping="Wrap"
+                         Text="{Binding ConfigDirectory, StringFormat='Saved in {0}. Changes go through the docker CLI, so your terminals see them too.'}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="16,0,0,0">
+              <Button Content="Reload" Command="{Binding ReloadCommand}"
+                      ToolTip.Tip="Re-read contexts from disk (changes made with the CLI also show up on their own)" />
+              <Button Classes="accent" Content="Add context…" Command="{Binding AddContextCommand}" />
+            </StackPanel>
+          </Grid>
+
+          <TextBlock DockPanel.Dock="Top" Classes="small" TextWrapping="Wrap" Margin="0,0,0,10"
+                     Text="{Binding ManageStatus}" IsVisible="{Binding HasManageStatus}"
+                     Classes.error="{Binding ManageStatusIsError}" />
+
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Contexts}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ContextViewModel">
+                  <Border Classes="card">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Ellipse Classes="dot" Margin="0,6,12,0" VerticalAlignment="Top" ToolTip.Tip="{Binding StatusText}"
+                               Classes.online="{Binding IsOnline}" Classes.offline="{Binding IsOffline}"
+                               Classes.checking="{Binding IsChecking}" />
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                          <Border Classes="badge" IsVisible="{Binding IsCurrent}" ToolTip.Tip="The docker CLI's current context">
+                            <TextBlock Text="CLI" />
+                          </Border>
+                          <TextBlock Classes="muted small" Text="{Binding TransportLabel}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Classes="muted small" Text="{Binding Endpoint}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Endpoint}" />
+                        <TextBlock Classes="small" Text="{Binding Description}" IsVisible="{Binding HasDescription}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Classes="muted small" Text="{Binding SidebarDetail}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Button Classes="small" Content="Use for CLI" Command="{Binding UseCommand}"
+                                ToolTip.Tip="Make this the docker CLI's current context" />
+                        <Button Classes="small" Content="Edit…" Command="{Binding EditCommand}"
+                                ToolTip.Tip="Edit this context (the default context comes from DOCKER_HOST and can't be edited)" />
+                        <Button Classes="small danger" Content="Remove…" Command="{Binding RemoveCommand}" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>
